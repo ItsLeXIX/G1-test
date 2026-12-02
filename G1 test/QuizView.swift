@@ -2,9 +2,7 @@
 //  QuizView.swift
 //  G1 test
 //
-//  Renders a quiz session driven by QuizViewModel. Replaces the old
-//  TestView, which mixed Core Data fetching, shuffling, scoring and UI in
-//  one place. Here the view only displays state and forwards user taps.
+//  Renders a quiz session driven by QuizViewModel.
 //
 
 import SwiftUI
@@ -13,6 +11,11 @@ struct QuizView: View {
     @State private var vm: QuizViewModel
     private let strings: AppStrings
     @Environment(\.dismiss) private var dismiss
+    @State private var showExitConfirmation = false
+
+    private var isMistakesReview: Bool {
+        vm.title == strings.mistakes || vm.title.hasPrefix(strings.mistakes + " (")
+    }
 
     init(viewModel: QuizViewModel) {
         _vm = State(initialValue: viewModel)
@@ -29,10 +32,33 @@ struct QuizView: View {
         }
         .navigationTitle(vm.title)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(!isMistakesReview)
+        .toolbar {
+            if !isMistakesReview && !vm.isFinished {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showExitConfirmation = true
+                    } label: {
+                        Label(vm.language.isRightToLeft ? "خروج" : "Exit", systemImage: "xmark")
+                    }
+                }
+            }
+        }
+        .confirmationDialog(
+            vm.language.isRightToLeft ? "آیا می‌خواهید از آزمون خارج شوید؟" : "Leave this test?",
+            isPresented: $showExitConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button(vm.language.isRightToLeft ? "خروج و حذف پیشرفت" : "Exit and discard progress", role: .destructive) {
+                dismiss()
+            }
+            Button(vm.language.isRightToLeft ? "ادامه آزمون" : "Continue test", role: .cancel) {}
+        } message: {
+            Text(vm.language.isRightToLeft ? "پیشرفت این آزمون ذخیره نمی‌شود." : "Your progress in this test will not be saved.")
+        }
         .environment(\.layoutDirection, vm.language.isRightToLeft ? .rightToLeft : .leftToRight)
         .onAppear {
             // Safety net: never reopen a set that was already finished.
-            // (Leaving mid-set with Back keeps progress on purpose.)
             if vm.isFinished { vm.restart() }
         }
         .sheet(isPresented: $vm.showResults, onDismiss: closeIfFinished) {
@@ -47,16 +73,11 @@ struct QuizView: View {
         }
     }
 
-    /// Runs whenever the results sheet goes away. "Try again" restarts the
-    /// set (isFinished is cleared), so we stay. "Done" or swiping the sheet
-    /// down leaves a finished set: reset it and return to the test list.
     private func closeIfFinished() {
         guard vm.isFinished else { return }
         vm.restart()
         dismiss()
     }
-
-    // MARK: - Quiz content
 
     private var quiz: some View {
         VStack(spacing: 16) {
@@ -111,8 +132,6 @@ struct QuizView: View {
         .padding()
     }
 
-    // MARK: - Empty state
-
     private var emptyState: some View {
         ContentUnavailableView(
             strings.mistakes,
@@ -121,8 +140,6 @@ struct QuizView: View {
         )
     }
 }
-
-// MARK: - Choice button
 
 private struct ChoiceButton: View {
     let text: String
@@ -149,7 +166,7 @@ private struct ChoiceButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(showAnswer && !isSelected) // lock other options after reveal
+        .disabled(showAnswer && !isSelected)
     }
 
     private var iconName: String {
@@ -177,8 +194,6 @@ private struct ChoiceButton: View {
         return .gray.opacity(0.3)
     }
 }
-
-// MARK: - Results
 
 private struct ResultsView: View {
     let score: Int

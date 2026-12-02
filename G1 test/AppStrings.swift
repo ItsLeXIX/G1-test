@@ -22,7 +22,7 @@ struct AppStrings {
     // MARK: Menu
     var selectTest: String { isFa ? "یک آزمون را انتخاب کنید" : "Select a Test" }
     var mockTest: String { isFa ? "آزمون آزمایشی" : "Mock Test" }
-    var mistakes: String { isFa ? "اشتباه‌ها" : "Mistakes" }
+    var mistakes: String { isFa ? "اشتباهات" : "Mistakes" }
 
     func testTitle(_ number: Int) -> String {
         isFa ? "تست \(localizedNumber(number))" : "Test \(number)"
