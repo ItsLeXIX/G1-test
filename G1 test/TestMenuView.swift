@@ -31,11 +31,12 @@ struct TestMenuView: View {
                     )
                 }
 
-                // Mock exam: random questions across all tests.
+                // Mock exam: 20 road rules, followed by 20 road signs.
                 menuLink(
                     title: strings.mockTest,
                     questions: QuestionBank.mockTest(language: language),
-                    color: .indigo
+                    color: .indigo,
+                    preserveQuestionOrder: true
                 )
 
                 // Mistakes review.
@@ -56,13 +57,14 @@ struct TestMenuView: View {
     // MARK: - Helpers
 
     @ViewBuilder
-    private func menuLink(title: String, questions: [Question], color: Color) -> some View {
+    private func menuLink(title: String, questions: [Question], color: Color, preserveQuestionOrder: Bool = false) -> some View {
         NavigationLink {
             QuizView(viewModel: QuizViewModel(
                 title: title,
                 language: language,
                 questions: questions,
-                mistakes: mistakes
+                mistakes: mistakes,
+                preserveQuestionOrder: preserveQuestionOrder
             ))
         } label: {
             MenuTile(title: title, color: color)

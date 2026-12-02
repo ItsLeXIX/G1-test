@@ -38,11 +38,13 @@ final class QuizViewModel {
     private(set) var isFinished = false
 
     private let mistakes: MistakesStore
+    private let preserveQuestionOrder: Bool
 
-    init(title: String, language: AppLanguage, questions: [Question], mistakes: MistakesStore) {
+    init(title: String, language: AppLanguage, questions: [Question], mistakes: MistakesStore, preserveQuestionOrder: Bool = false) {
         self.title = title
         self.language = language
-        self.questions = questions.shuffled()
+        self.preserveQuestionOrder = preserveQuestionOrder
+        self.questions = preserveQuestionOrder ? questions : questions.shuffled()
         self.mistakes = mistakes
         rebuildChoices()
     }
@@ -95,9 +97,13 @@ final class QuizViewModel {
         }
     }
 
-    /// Restarts the same set with freshly shuffled questions and choices.
+    /// Restarts the quiz; mock exams draw a fresh random set from the full bank.
     func restart() {
-        questions.shuffle()
+        if preserveQuestionOrder {
+            questions = QuestionBank.mockTest(language: language)
+        } else {
+            questions.shuffle()
+        }
         rebuildChoices()
         currentIndex = 0
         selectedChoiceID = nil
@@ -121,3 +127,4 @@ final class QuizViewModel {
             .shuffled()
     }
 }
+

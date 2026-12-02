@@ -1,4 +1,4 @@
-//
+
 //  AcknowledgementsView.swift
 //  G1 test
 //

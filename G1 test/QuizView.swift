@@ -40,6 +40,7 @@ struct QuizView: View {
                 score: vm.correctCount,
                 total: vm.total,
                 strings: strings,
+                isMockTest: vm.title == strings.mockTest,
                 onRetry: { vm.restart() }
             )
             .presentationDetents([.medium])
@@ -183,6 +184,7 @@ private struct ResultsView: View {
     let score: Int
     let total: Int
     let strings: AppStrings
+    let isMockTest: Bool
     var onRetry: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -194,10 +196,21 @@ private struct ResultsView: View {
             Text("\(strings.localizedNumber(score)) / \(strings.localizedNumber(total))")
                 .font(.system(size: 44, weight: .bold, design: .rounded))
 
-            Text(strings.feedback(score: score, total: total))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
+            if isMockTest {
+                let passed = total - score <= 6
+                Text(passed
+                     ? (strings.language.isRightToLeft ? "شما قبول شدید" : "You passed!")
+                     : (strings.language.isRightToLeft ? "نیاز به امتحان مجدد" : "You need to retake the exam"))
+                    .font(.headline)
+                    .foregroundStyle(passed ? .green : .red)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
+            } else {
+                Text(strings.feedback(score: score, total: total))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
+            }
 
             Button(strings.tryAgain) { onRetry() }
                 .buttonStyle(.borderedProminent)
