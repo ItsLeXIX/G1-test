@@ -32,8 +32,11 @@ struct G1_testApp: App {
                 .environment(entitlements)
                 .task {
                     // Ownership first, so a paying user gets no launch ad.
-                    await entitlements.start()
-                    await ads.appDidLaunch()
+                    // After a timeout, skip the launch ad: by then the user
+                    // is already using the app.
+                    if await entitlements.start() {
+                        await ads.appDidLaunch()
+                    }
                 }
         }
         .onChange(of: scenePhase) { _, phase in

@@ -33,6 +33,7 @@ final class AdCoordinator {
         self.defaults = defaults
         if let saved = defaults?.object(forKey: Self.adFreeKey) as? Date {
             self.policy.restoreAdFree(until: saved)
+            saveAdFree()
             scheduleAdFreeExpiry()
         }
     }
@@ -48,6 +49,17 @@ final class AdCoordinator {
     /// Brings ads back once the rewarded time is used up.
     func refreshAdFree() {
         if policy.endAdFreeIfExpired() {
+            saveAdFree()
+        } else if policy.capAdFree() {
+            saveAdFree()
+            scheduleAdFreeExpiry()
+        }
+    }
+
+    private func saveAdFree() {
+        if let until = policy.adFreeUntil {
+            defaults?.set(until, forKey: Self.adFreeKey)
+        } else {
             defaults?.removeObject(forKey: Self.adFreeKey)
         }
     }
@@ -120,7 +132,7 @@ final class AdCoordinator {
         defer { isPresenting = false }
         if await provider.showRewarded(language: language) {
             policy.grantRewardedAdFree()
-            defaults?.set(policy.adFreeUntil, forKey: Self.adFreeKey)
+            saveAdFree()
             scheduleAdFreeExpiry()
         }
     }

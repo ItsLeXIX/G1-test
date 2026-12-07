@@ -43,6 +43,31 @@ struct EntitlementStoreTests {
         #expect(store.showsAds)
     }
 
+    @Test func aHangingStoreDoesNotSwitchAdsOff() async {
+        service.entitlementDelay = .seconds(60)
+        let store = makeStore()
+        let answered = await store.start(timeout: .milliseconds(50))
+        #expect(!answered)
+        #expect(store.showsAds)
+    }
+
+    @Test func aLateAnswerStillRemovesAds() async {
+        service.isOwned = true
+        service.entitlementDelay = .milliseconds(300)
+        let store = makeStore()
+        let answered = await store.start(timeout: .milliseconds(20))
+        #expect(!answered)
+
+        let removed = await eventually { store.isPremium }
+        #expect(removed)
+        #expect(!store.showsAds)
+    }
+
+    @Test func aPromptAnswerIsReported() async {
+        let answered = await makeStore().start()
+        #expect(answered)
+    }
+
     @Test func buyingRemovesAds() async {
         let store = makeStore()
         await store.start()
@@ -165,6 +190,24 @@ struct AdFreeTimeTests {
     @Test func aTamperedDateCannotExceedOneReward() {
         defaults.set(clock.now.addingTimeInterval(365 * 24 * 3600), forKey: AdCoordinator.adFreeKey)
         let ads = makeAds()
+        clock.advance(minutes: 60)
+        #expect(!ads.isTemporarilyAdFree)
+    }
+
+    @Test func relaunchingDoesNotRenewACappedReward() {
+        defaults.set(clock.now.addingTimeInterval(24 * 3600), forKey: AdCoordinator.adFreeKey)
+        _ = makeAds()
+        clock.advance(minutes: 30)
+        _ = makeAds()
+        clock.advance(minutes: 30)
+        #expect(!makeAds().isTemporarilyAdFree)
+    }
+
+    @Test func turningTheClockBackWhileOpenIsCapped() async {
+        let ads = makeAds()
+        await ads.watchRewardedAd(language: .english)
+        clock.advance(minutes: -24 * 60)
+        ads.refreshAdFree()
         clock.advance(minutes: 60)
         #expect(!ads.isTemporarilyAdFree)
     }

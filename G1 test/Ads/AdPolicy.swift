@@ -106,11 +106,21 @@ struct AdPolicy {
         adFreeUntil = now().addingTimeInterval(rewardLength)
     }
 
-    /// Reloads a saved reward. Never longer than one reward from now, so a
-    /// changed clock or edited value can't buy endless ad-free time.
+    /// Reloads a saved reward.
     mutating func restoreAdFree(until saved: Date) {
         guard saved > now() else { return }
-        adFreeUntil = min(saved, now().addingTimeInterval(rewardLength))
+        adFreeUntil = saved
+        capAdFree()
+    }
+
+    /// Never more than one reward from now, so a changed clock or edited
+    /// value can't buy endless ad-free time. True if it had to be shortened.
+    @discardableResult
+    mutating func capAdFree() -> Bool {
+        let latest = now().addingTimeInterval(rewardLength)
+        guard let until = adFreeUntil, until > latest else { return false }
+        adFreeUntil = latest
+        return true
     }
 
     /// Seconds of ad-free time left, or nil if none.

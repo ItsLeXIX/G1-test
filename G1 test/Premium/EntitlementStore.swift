@@ -31,8 +31,9 @@ final class EntitlementStore {
     @ObservationIgnored private let ads: AdCoordinator
     @ObservationIgnored private let defaults: UserDefaults?
     @ObservationIgnored private var listener: Task<Void, Never>?
-    /// Lets a newer answer win over a slower, older one.
+    /// Numbers each check, so a slow old answer can't replace a newer one.
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var appliedGeneration = 0
 
     init(service: any PurchaseService, ads: AdCoordinator, defaults: UserDefaults?) {
         self.service = service
@@ -49,7 +50,11 @@ final class EntitlementStore {
     var showsAds: Bool { ads.showsAds }
 
     /// Call at launch: starts listening for changes and checks ownership.
-    func start() async {
+    /// If the store hasn't answered within `timeout`, the user is treated as
+    /// free for now; a late "paid" answer still removes the ads.
+    /// Returns false when it timed out.
+    @discardableResult
+    func start(timeout: Duration = .seconds(3)) async -> Bool {
         if listener == nil {
             let changes = service.entitlementChanges()
             listener = Task { [weak self] in
@@ -58,14 +63,31 @@ final class EntitlementStore {
                 }
             }
         }
-        await refresh()
+        let (race, finish) = AsyncStream.makeStream(of: Bool.self)
+        Task {
+            await refresh()
+            finish.yield(true)
+        }
+        let timer = Task {
+            try? await Task.sleep(for: timeout)
+            finish.yield(false)
+        }
+        var answered = false
+        for await first in race {
+            answered = first
+            break
+        }
+        timer.cancel()
+        if !answered { ads.setAwaitingEntitlements(false) }
+        return answered
     }
 
     func refresh() async {
         generation += 1
         let mine = generation
         let owned = await service.hasPremiumEntitlement()
-        guard mine == generation else { return }
+        guard mine > appliedGeneration else { return }
+        appliedGeneration = mine
         apply(owned)
     }
 
@@ -79,6 +101,7 @@ final class EntitlementStore {
             switch try await service.purchase() {
             case .purchased:
                 generation += 1
+                appliedGeneration = generation
                 apply(true)
                 return .purchased
             case .pending:

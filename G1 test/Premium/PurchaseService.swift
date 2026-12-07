@@ -46,11 +46,16 @@ final class FakePurchaseService: PurchaseService {
     /// Whether restoring turns up an earlier purchase.
     var restoreFindsPurchase = false
     var restoreError: PurchaseError?
+    /// Makes the ownership check slow, like a store that hangs.
+    var entitlementDelay: Duration?
     private var changes: AsyncStream<Void>.Continuation?
 
     func price() async throws -> String { "CA$4.99" }
 
-    func hasPremiumEntitlement() async -> Bool { isOwned }
+    func hasPremiumEntitlement() async -> Bool {
+        if let entitlementDelay { try? await Task.sleep(for: entitlementDelay) }
+        return isOwned
+    }
 
     func purchase() async throws -> PurchaseOutcome {
         let outcome = try purchaseResult.get()
