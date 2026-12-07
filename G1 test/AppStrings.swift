@@ -92,25 +92,61 @@ struct AppStrings {
 
     /// A string in one language, or in both when the screen is bilingual.
     static func both(_ key: KeyPath<AppStrings, String>, for language: AppLanguage?) -> String {
-        if let language { return AppStrings(language: language)[keyPath: key] }
+        both(for: language, separator: " · ") { $0[keyPath: key] }
+    }
+
+    static func both(for language: AppLanguage?, separator: String,
+                     _ make: (AppStrings) -> String) -> String {
+        if let language { return make(AppStrings(language: language)) }
         return AppLanguage.allCases
-            .map { AppStrings(language: $0)[keyPath: key] }
-            .joined(separator: " · ")
+            .map { make(AppStrings(language: $0)) }
+            .joined(separator: separator)
     }
 
     static func adLabel(for language: AppLanguage?) -> String {
         both(\.adLabel, for: language)
     }
 
+    // MARK: Remove Ads
+    var removeAds: String { isFa ? "حذف تبلیغات" : "Remove ads" }
+    var removeAdsLifetime: String { isFa ? "حذف تبلیغات — مادام‌العمر" : "Remove Ads — Lifetime" }
+    var tiredOfAds: String { isFa ? "از تبلیغات خسته شدید؟" : "Tired of ads?" }
+    var restorePurchases: String { isFa ? "بازیابی خریدها" : "Restore Purchases" }
+    var close: String { isFa ? "بستن" : "Close" }
+    var purchaseThanks: String { isFa ? "متشکریم! تبلیغات حذف شد." : "Thank you! Ads are removed." }
+    var purchasePending: String { isFa ? "خرید در انتظار تأیید است." : "Your purchase is waiting for approval." }
+    var purchaseFailed: String { isFa ? "مشکلی پیش آمد. دوباره تلاش کنید." : "Something went wrong. Please try again." }
+    var nothingToRestore: String { isFa ? "خرید قبلی پیدا نشد." : "No earlier purchase was found." }
+    var adsOffForNow: String { isFa ? "تبلیغات فعلاً خاموش است." : "Ads are off for now." }
+
+    func removeAdsPitch(price: String?) -> String {
+        guard let price else {
+            return isFa ? "با یک خرید، تبلیغات برای همیشه حذف می‌شود."
+                        : "Remove ads forever with one purchase."
+        }
+        return isFa ? "حذف همیشگی تبلیغات — \(localizedDigits(price))، فقط یک بار."
+                    : "Remove ads forever — \(price), one time."
+    }
+
+    func watchAdForAdFree(minutes: Int) -> String {
+        isFa ? "یک تبلیغ ببینید و \(localizedNumber(minutes)) دقیقه بدون تبلیغ باشید"
+             : "Watch one ad, get \(minutes) minutes ad-free"
+    }
+
     // MARK: Helpers
 
     /// Converts Western digits to Persian digits for display.
     func localizedNumber(_ value: Int) -> String {
-        guard isFa else { return String(value) }
+        localizedDigits(String(value))
+    }
+
+    /// Same for text that already contains digits, such as a price.
+    func localizedDigits(_ text: String) -> String {
+        guard isFa else { return text }
         let map: [Character: Character] = [
             "0": "۰", "1": "۱", "2": "۲", "3": "۳", "4": "۴",
             "5": "۵", "6": "۶", "7": "۷", "8": "۸", "9": "۹"
         ]
-        return String(String(value).map { map[$0] ?? $0 })
+        return String(text.map { map[$0] ?? $0 })
     }
 }

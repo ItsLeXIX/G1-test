@@ -9,6 +9,8 @@ import SwiftUI
 
 /// Landing screen: shows the app title and lets the user pick a language.
 struct WelcomeView: View {
+    @State private var showPaywall = false
+
     var body: some View {
         GeometryReader { screen in
             ScrollView {
@@ -49,7 +51,18 @@ struct WelcomeView: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .adBanner(language: nil)
+        .sheet(isPresented: $showPaywall) {
+            PaywallView(language: nil)
+        }
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    showPaywall = true
+                } label: {
+                    Image(systemName: "nosign")
+                }
+                .accessibilityLabel(AppStrings.both(\.removeAds, for: nil))
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink {
                     AcknowledgementsView()
@@ -65,5 +78,5 @@ struct WelcomeView: View {
 #Preview {
     NavigationStack { WelcomeView() }
         .environment(MistakesStore())
-        .environment(AdCoordinator(provider: PlaceholderAdProvider()))
+        .previewStores()
 }

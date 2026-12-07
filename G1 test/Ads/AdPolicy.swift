@@ -26,6 +26,8 @@ struct AdPolicy {
     var isPremium = false
     /// False until the consent flow allows ad requests.
     var canRequestAds = true
+    /// True until the store has said whether this user paid.
+    var isAwaitingEntitlements = false
 
     private(set) var adFreeUntil: Date?
     private(set) var interstitialCount = 0
@@ -47,7 +49,7 @@ struct AdPolicy {
 
     /// When false, no ad of any kind may be requested.
     var adsAllowed: Bool {
-        canRequestAds && !isPremium && !isTemporarilyAdFree
+        canRequestAds && !isAwaitingEntitlements && !isPremium && !isTemporarilyAdFree
     }
 
     // MARK: - Interstitials
@@ -96,7 +98,31 @@ struct AdPolicy {
 
     // MARK: - Rewarded
 
+    private var rewardLength: TimeInterval {
+        TimeInterval(config.rewardedAdFreeMinutes * 60)
+    }
+
     mutating func grantRewardedAdFree() {
-        adFreeUntil = now().addingTimeInterval(TimeInterval(config.rewardedAdFreeMinutes * 60))
+        adFreeUntil = now().addingTimeInterval(rewardLength)
+    }
+
+    /// Reloads a saved reward. Never longer than one reward from now, so a
+    /// changed clock or edited value can't buy endless ad-free time.
+    mutating func restoreAdFree(until saved: Date) {
+        guard saved > now() else { return }
+        adFreeUntil = min(saved, now().addingTimeInterval(rewardLength))
+    }
+
+    /// Seconds of ad-free time left, or nil if none.
+    var adFreeRemaining: TimeInterval? {
+        guard isTemporarilyAdFree, let adFreeUntil else { return nil }
+        return adFreeUntil.timeIntervalSince(now())
+    }
+
+    /// Clears a used-up reward. True if there was one to clear.
+    mutating func endAdFreeIfExpired() -> Bool {
+        guard adFreeUntil != nil, !isTemporarilyAdFree else { return false }
+        adFreeUntil = nil
+        return true
     }
 }

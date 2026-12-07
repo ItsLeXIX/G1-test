@@ -313,5 +313,5 @@ private struct ResultsView: View {
             mistakes: MistakesStore()
         ))
     }
-    .environment(AdCoordinator(provider: PlaceholderAdProvider()))
+    .previewStores()
 }

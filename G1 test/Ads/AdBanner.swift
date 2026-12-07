@@ -17,6 +17,7 @@ enum AdLayout {
 private struct AdBannerModifier: ViewModifier {
     let language: AppLanguage?
     @Environment(AdCoordinator.self) private var ads
+    @State private var showPaywall = false
 
     func body(content: Content) -> some View {
         VStack(spacing: 0) {
@@ -24,8 +25,19 @@ private struct AdBannerModifier: ViewModifier {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             if let banner = ads.banner(language: language) {
+                Button(AppStrings.both(\.removeAds, for: language)) {
+                    showPaywall = true
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .accessibilityIdentifier("ad.removeAds")
+
                 banner.padding(.top, AdLayout.controlGap)
             }
+        }
+        // On the stack, not the button: it stays open after buying.
+        .sheet(isPresented: $showPaywall) {
+            PaywallView(language: language)
         }
     }
 }

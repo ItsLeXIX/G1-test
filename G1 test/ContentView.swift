@@ -18,5 +18,5 @@ struct ContentView: View {
 #Preview {
     ContentView()
         .environment(MistakesStore())
-        .environment(AdCoordinator(provider: PlaceholderAdProvider()))
+        .previewStores()
 }

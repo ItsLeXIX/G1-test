@@ -13,20 +13,54 @@ import SwiftUI
 @MainActor
 @Observable
 final class AdCoordinator {
+    static let adFreeKey = "adFreeUntil"
+
     private var policy: AdPolicy
     @ObservationIgnored private let provider: any AdProvider
     @ObservationIgnored private var hasLaunched = false
     @ObservationIgnored private var isPresenting = false
 
-    /// Set after every Nth interstitial. The upsell sheet will read this.
+    @ObservationIgnored private let defaults: UserDefaults?
+    @ObservationIgnored private var expiry: Task<Void, Never>?
+
+    /// Set after every Nth interstitial. The test menu shows the upsell.
     private(set) var isUpsellDue = false
 
-    init(provider: any AdProvider, policy: AdPolicy = AdPolicy()) {
+    /// `defaults` keeps the rewarded ad-free time across launches.
+    init(provider: any AdProvider, policy: AdPolicy = AdPolicy(), defaults: UserDefaults? = nil) {
         self.provider = provider
         self.policy = policy
+        self.defaults = defaults
+        if let saved = defaults?.object(forKey: Self.adFreeKey) as? Date {
+            self.policy.restoreAdFree(until: saved)
+            scheduleAdFreeExpiry()
+        }
     }
 
     var showsAds: Bool { policy.adsAllowed }
+    var isTemporarilyAdFree: Bool { policy.isTemporarilyAdFree }
+    var rewardedAdFreeMinutes: Int { policy.config.rewardedAdFreeMinutes }
+
+    func setAwaitingEntitlements(_ isAwaiting: Bool) {
+        policy.isAwaitingEntitlements = isAwaiting
+    }
+
+    /// Brings ads back once the rewarded time is used up.
+    func refreshAdFree() {
+        if policy.endAdFreeIfExpired() {
+            defaults?.removeObject(forKey: Self.adFreeKey)
+        }
+    }
+
+    private func scheduleAdFreeExpiry() {
+        expiry?.cancel()
+        guard let remaining = policy.adFreeRemaining else { return }
+        expiry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(remaining))
+            guard !Task.isCancelled else { return }
+            self?.refreshAdFree()
+        }
+    }
 
     func setPremium(_ isPremium: Bool) {
         policy.isPremium = isPremium
@@ -74,6 +108,7 @@ final class AdCoordinator {
     }
 
     func appDidBecomeActive() async {
+        refreshAdFree()
         guard policy.consumeReturnFromBackground() else { return }
         await showAppOpen()
     }
@@ -85,6 +120,8 @@ final class AdCoordinator {
         defer { isPresenting = false }
         if await provider.showRewarded(language: language) {
             policy.grantRewardedAdFree()
+            defaults?.set(policy.adFreeUntil, forKey: Self.adFreeKey)
+            scheduleAdFreeExpiry()
         }
     }
 

@@ -18,6 +18,7 @@ struct TestMenuView: View {
 
     @State private var openQuiz: QuizRoute?
     @State private var isOpening = false
+    @State private var showUpsell = false
 
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
@@ -57,6 +58,13 @@ struct TestMenuView: View {
             .padding()
         }
         .adBanner(language: language)
+        // Offered on returning to the menu, never on top of a question.
+        .onAppear {
+            if ads.isUpsellDue && ads.showsAds { showUpsell = true }
+        }
+        .sheet(isPresented: $showUpsell, onDismiss: { ads.dismissUpsell() }) {
+            PaywallView(language: language, isUpsell: true)
+        }
         .navigationTitle(strings.selectTest)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $openQuiz) { route in
@@ -131,11 +139,11 @@ private struct MenuTile: View {
 #Preview("English") {
     NavigationStack { TestMenuView(language: .english) }
         .environment(MistakesStore())
-        .environment(AdCoordinator(provider: PlaceholderAdProvider()))
+        .previewStores()
 }
 
 #Preview("Persian") {
     NavigationStack { TestMenuView(language: .persian) }
         .environment(MistakesStore())
-        .environment(AdCoordinator(provider: PlaceholderAdProvider()))
+        .previewStores()
 }

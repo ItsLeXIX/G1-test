@@ -94,12 +94,28 @@ struct AppStringsTests {
             (en.adLabel, fa.adLabel),
             (en.closeAd, fa.closeAd),
             (en.claimReward, fa.claimReward),
+            (en.removeAds, fa.removeAds),
+            (en.removeAdsLifetime, fa.removeAdsLifetime),
+            (en.tiredOfAds, fa.tiredOfAds),
+            (en.restorePurchases, fa.restorePurchases),
+            (en.close, fa.close),
+            (en.purchaseThanks, fa.purchaseThanks),
+            (en.purchasePending, fa.purchasePending),
+            (en.purchaseFailed, fa.purchaseFailed),
+            (en.nothingToRestore, fa.nothingToRestore),
+            (en.adsOffForNow, fa.adsOffForNow),
         ]
         for (english, persian) in pairs {
             #expect(!english.isEmpty)
             #expect(!persian.isEmpty)
             #expect(english != persian)
         }
+    }
+
+    @Test func pitchShowsThePriceWithLocalDigits() {
+        #expect(en.removeAdsPitch(price: "CA$4.99") == "Remove ads forever — CA$4.99, one time.")
+        #expect(fa.removeAdsPitch(price: "CA$4.99").contains("CA$۴.۹۹"))
+        #expect(fa.watchAdForAdFree(minutes: 60).contains("۶۰"))
     }
 
     @Test func sectionScoreText() {
