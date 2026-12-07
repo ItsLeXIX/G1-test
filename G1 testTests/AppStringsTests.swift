@@ -82,11 +82,30 @@ struct AppStringsTests {
             (en.done, fa.done),
             (en.noMistakes, fa.noMistakes),
             (en.emptyTest, fa.emptyTest),
+            (en.exit, fa.exit),
+            (en.leaveTestTitle, fa.leaveTestTitle),
+            (en.leaveTestMessage, fa.leaveTestMessage),
+            (en.exitAndDiscard, fa.exitAndDiscard),
+            (en.continueTest, fa.continueTest),
+            (en.mockPassed, fa.mockPassed),
+            (en.mockFailed, fa.mockFailed),
+            (en.roadRules, fa.roadRules),
+            (en.roadSigns, fa.roadSigns),
+            (en.adLabel, fa.adLabel),
+            (en.closeAd, fa.closeAd),
+            (en.claimReward, fa.claimReward),
         ]
         for (english, persian) in pairs {
             #expect(!english.isEmpty)
             #expect(!persian.isEmpty)
             #expect(english != persian)
         }
+    }
+
+    @Test func sectionScoreText() {
+        #expect(en.sectionScore("Road rules", correct: 17, total: 20, needed: 16)
+                == "Road rules: 17 / 20 (need 16)")
+        #expect(fa.sectionScore("قوانین رانندگی", correct: 17, total: 20, needed: 16)
+                == "قوانین رانندگی: ۱۷ از ۲۰ (حداقل ۱۶)")
     }
 }

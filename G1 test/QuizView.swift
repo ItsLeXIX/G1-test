@@ -2,7 +2,8 @@
 //  QuizView.swift
 //  G1 test
 //
-//  Renders a quiz session driven by QuizViewModel.
+//  Renders a quiz session driven by QuizViewModel. The view only displays
+//  state and forwards user taps.
 //
 
 import SwiftUI
@@ -11,11 +12,14 @@ struct QuizView: View {
     @State private var vm: QuizViewModel
     private let strings: AppStrings
     @Environment(\.dismiss) private var dismiss
+    @Environment(AdCoordinator.self) private var ads
+    @State private var isAdvancing = false
     @State private var showExitConfirmation = false
 
-    private var isMistakesReview: Bool {
-        vm.title == strings.mistakes || vm.title.hasPrefix(strings.mistakes + " (")
-    }
+    /// Numbered tests and the mock exam replace Back with an Exit button
+    /// that asks first, because leaving discards progress. Mistakes review
+    /// keeps the normal Back button.
+    private var usesExitButton: Bool { vm.kind != .mistakes }
 
     init(viewModel: QuizViewModel) {
         _vm = State(initialValue: viewModel)
@@ -30,31 +34,28 @@ struct QuizView: View {
                 quiz
             }
         }
+        .adBanner(language: vm.language)
         .navigationTitle(vm.title)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(!isMistakesReview)
+        .navigationBarBackButtonHidden(usesExitButton)
         .toolbar {
-            if !isMistakesReview && !vm.isFinished {
+            if usesExitButton && !vm.isFinished {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
                         showExitConfirmation = true
                     } label: {
-                        Label(vm.language.isRightToLeft ? "خروج" : "Exit", systemImage: "xmark")
+                        Label(strings.exit, systemImage: "xmark")
                     }
                 }
             }
         }
-        .confirmationDialog(
-            vm.language.isRightToLeft ? "آیا می‌خواهید از آزمون خارج شوید؟" : "Leave this test?",
-            isPresented: $showExitConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button(vm.language.isRightToLeft ? "خروج و حذف پیشرفت" : "Exit and discard progress", role: .destructive) {
-                dismiss()
-            }
-            Button(vm.language.isRightToLeft ? "ادامه آزمون" : "Continue test", role: .cancel) {}
+        .confirmationDialog(strings.leaveTestTitle,
+                            isPresented: $showExitConfirmation,
+                            titleVisibility: .visible) {
+            Button(strings.exitAndDiscard, role: .destructive) { dismiss() }
+            Button(strings.continueTest, role: .cancel) {}
         } message: {
-            Text(vm.language.isRightToLeft ? "پیشرفت این آزمون ذخیره نمی‌شود." : "Your progress in this test will not be saved.")
+            Text(strings.leaveTestMessage)
         }
         .environment(\.layoutDirection, vm.language.isRightToLeft ? .rightToLeft : .leftToRight)
         .onAppear {
@@ -65,19 +66,47 @@ struct QuizView: View {
             ResultsView(
                 score: vm.correctCount,
                 total: vm.total,
+                mockResult: vm.mockResult,
                 strings: strings,
-                isMockTest: vm.title == strings.mockTest,
                 onRetry: { vm.restart() }
             )
-            .presentationDetents([.medium])
+            // The native ad and the mock exam's section scores need more room.
+            .presentationDetents(ads.showsAds || vm.kind == .mock ? [.large] : [.medium])
         }
     }
 
+    /// Runs whenever the results sheet goes away. "Try again" restarts the
+    /// set (isFinished is cleared), so we stay. "Done" or swiping the sheet
+    /// down leaves a finished set: reset it and return to the test list.
     private func closeIfFinished() {
         guard vm.isFinished else { return }
         vm.restart()
         dismiss()
     }
+
+    /// Next / Finish. Interstitials only run here, after the current
+    /// question has been answered and before anything new appears.
+    private func advance() {
+        guard !isAdvancing else { return }
+        let moment: InterstitialMoment
+        if vm.isLastQuestion {
+            moment = .quizFinish
+        } else if AdPolicy.isHalftimeBreak(questionIndex: vm.currentIndex, total: vm.total) {
+            moment = .halftime
+        } else {
+            vm.advance()
+            return
+        }
+
+        isAdvancing = true
+        Task {
+            await ads.showInterstitialIfDue(moment, language: vm.language)
+            vm.advance()
+            isAdvancing = false
+        }
+    }
+
+    // MARK: - Quiz content
 
     private var quiz: some View {
         VStack(spacing: 16) {
@@ -118,7 +147,7 @@ struct QuizView: View {
                 }
             }
 
-            Button(action: { vm.advance() }) {
+            Button(action: advance) {
                 Text(vm.isLastQuestion ? strings.finish : strings.next)
                     .bold()
                     .frame(maxWidth: .infinity)
@@ -132,6 +161,8 @@ struct QuizView: View {
         .padding()
     }
 
+    // MARK: - Empty state
+
     private var emptyState: some View {
         ContentUnavailableView(
             strings.mistakes,
@@ -140,6 +171,8 @@ struct QuizView: View {
         )
     }
 }
+
+// MARK: - Choice button
 
 private struct ChoiceButton: View {
     let text: String
@@ -166,7 +199,7 @@ private struct ChoiceButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(showAnswer && !isSelected)
+        .disabled(showAnswer && !isSelected) // lock other options after reveal
     }
 
     private var iconName: String {
@@ -195,31 +228,43 @@ private struct ChoiceButton: View {
     }
 }
 
+// MARK: - Results
+
 private struct ResultsView: View {
     let score: Int
     let total: Int
+    /// Set for the mock exam: pass/fail by section, like the real G1.
+    let mockResult: MockExamResult?
     let strings: AppStrings
-    let isMockTest: Bool
     var onRetry: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(AdCoordinator.self) private var ads
 
     var body: some View {
+        ScrollView {
+            VStack(spacing: AdLayout.controlGap) {
+                summary
+
+                if let ad = ads.nativeAd(language: strings.language) {
+                    // Well clear of Try Again / Done.
+                    ad.padding(.top, AdLayout.controlGap)
+                }
+            }
+            .padding()
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var summary: some View {
         VStack(spacing: 16) {
             Text(strings.results).font(.title.bold())
 
             Text("\(strings.localizedNumber(score)) / \(strings.localizedNumber(total))")
                 .font(.system(size: 44, weight: .bold, design: .rounded))
 
-            if isMockTest {
-                let passed = total - score <= 6
-                Text(passed
-                     ? (strings.language.isRightToLeft ? "شما قبول شدید" : "You passed!")
-                     : (strings.language.isRightToLeft ? "نیاز به امتحان مجدد" : "You need to retake the exam"))
-                    .font(.headline)
-                    .foregroundStyle(passed ? .green : .red)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
+            if let mockResult {
+                mockVerdict(mockResult)
             } else {
                 Text(strings.feedback(score: score, total: total))
                     .foregroundStyle(.secondary)
@@ -233,7 +278,29 @@ private struct ResultsView: View {
             Button(strings.done) { dismiss() }
                 .buttonStyle(.bordered)
         }
-        .padding()
+    }
+
+    private func mockVerdict(_ result: MockExamResult) -> some View {
+        VStack(spacing: 8) {
+            Text(result.passed ? strings.mockPassed : strings.mockFailed)
+                .font(.headline)
+                .foregroundStyle(result.passed ? .green : .red)
+                .multilineTextAlignment(.center)
+
+            sectionLine(strings.roadRules, correct: result.rulesCorrect,
+                        total: result.rulesTotal, passed: result.rulesPassed)
+            sectionLine(strings.roadSigns, correct: result.signsCorrect,
+                        total: result.signsTotal, passed: result.signsPassed)
+        }
+        .padding(.horizontal)
+    }
+
+    private func sectionLine(_ name: String, correct: Int, total: Int, passed: Bool) -> some View {
+        Label(strings.sectionScore(name, correct: correct, total: total,
+                                   needed: MockExamResult.passMark(for: total)),
+              systemImage: passed ? "checkmark.circle.fill" : "xmark.circle.fill")
+            .font(.subheadline)
+            .foregroundStyle(passed ? .green : .red)
     }
 }
 
@@ -246,4 +313,5 @@ private struct ResultsView: View {
             mistakes: MistakesStore()
         ))
     }
+    .environment(AdCoordinator(provider: PlaceholderAdProvider()))
 }

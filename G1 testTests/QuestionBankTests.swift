@@ -36,7 +36,8 @@ struct QuestionBankTests {
     @Test func questionsForTestAreFilteredByLanguageAndTest() {
         let qs = QuestionBank.questions(language: .persian, test: 3)
         #expect(!qs.isEmpty)
-        #expect(qs.allSatisfy { $0.language == .persian && $0.test == 3 })
+        let allMatch = qs.allSatisfy { $0.language == .persian && $0.test == 3 }
+        #expect(allMatch)
     }
 
     @Test func questionsForUnknownTestAreEmpty() {
@@ -54,21 +55,40 @@ struct QuestionBankTests {
     }
 
     @Test(arguments: AppLanguage.allCases)
-    func mockTestHasTwentyUniqueQuestionsInOneLanguage(language: AppLanguage) {
+    func mockTestIsShapedLikeTheRealG1(language: AppLanguage) {
         let mock = QuestionBank.mockTest(language: language)
-        #expect(mock.count == 20)
-        #expect(Set(mock.map(\.id)).count == 20)
-        #expect(mock.allSatisfy { $0.language == language })
+        #expect(mock.count == 40)
+        #expect(Set(mock.map(\.id)).count == 40)
+        let sameLanguage = mock.allSatisfy { $0.language == language }
+        #expect(sameLanguage)
     }
 
-    @Test func mockTestRespectsCount() {
-        #expect(QuestionBank.mockTest(language: .english, count: 5).count == 5)
-        #expect(QuestionBank.mockTest(language: .english, count: 0).isEmpty)
+    @Test func mockTestIsTwentyRulesThenTwentySigns() {
+        let mock = QuestionBank.mockTest(language: .english)
+        let firstHalf = mock.prefix(20).allSatisfy { $0.category == .rules }
+        let secondHalf = mock.suffix(20).allSatisfy { $0.category == .signs }
+        #expect(firstHalf)
+        #expect(secondHalf)
+    }
+
+    @Test func mockTestRespectsSectionSize() {
+        let small = QuestionBank.mockTest(language: .english, perSection: 5)
+        #expect(small.count == 10)
+        #expect(QuestionBank.mockTest(language: .english, perSection: 0).isEmpty)
+        #expect(QuestionBank.mockTest(language: .english, perSection: -3).isEmpty)
     }
 
     @Test func mockTestNeverExceedsAvailableQuestions() {
-        let available = QuestionBank.all.filter { $0.language == .english }.count
-        #expect(QuestionBank.mockTest(language: .english, count: available + 100).count == available)
+        let english = QuestionBank.all.filter { $0.language == .english }
+        let huge = QuestionBank.mockTest(language: .english, perSection: 10_000)
+        #expect(huge.count == english.count)
+    }
+
+    @Test func mockTestsAreDrawnRandomly() {
+        // 40 of 280 questions: two identical draws in a row are practically impossible.
+        let a = QuestionBank.mockTest(language: .persian).map(\.id)
+        let b = QuestionBank.mockTest(language: .persian).map(\.id)
+        #expect(a != b)
     }
 
     @Test func questionsByIDsReturnsOnlyMatchingLanguage() {

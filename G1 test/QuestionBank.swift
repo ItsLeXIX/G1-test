@@ -1,7 +1,3 @@
-// No editable SwiftUI quiz view file was provided to make the requested changes.
-// Unable to locate the existing quiz view source that receives QuestionBank.mockTest(language: language).
-// Therefore, no edits were made. Please provide the quiz view source file to proceed.
-
 //
 //  QuestionBank.swift
 //  G1 test
@@ -36,11 +32,16 @@ enum QuestionBank {
             .sorted(by: idOrder)
     }
 
-    /// A 40-question mock exam: 20 random road rules, then 20 random road signs.
-    static func mockTest(language: AppLanguage, count: Int = 40) -> [Question] {
+    /// Questions per section in the real G1 knowledge test.
+    static let mockSectionSize = 20
+
+    /// A mock exam shaped like the real G1: `perSection` random road rules,
+    /// then `perSection` random road signs (40 questions by default).
+    static func mockTest(language: AppLanguage, perSection: Int = mockSectionSize) -> [Question] {
+        let count = max(perSection, 0)
         let languageQuestions = all.filter { $0.language == language }
-        let rules = Array(languageQuestions.filter { $0.category == .rules }.shuffled().prefix(20))
-        let signs = Array(languageQuestions.filter { $0.category == .signs }.shuffled().prefix(20))
+        let rules = Array(languageQuestions.filter { $0.category == .rules }.shuffled().prefix(count))
+        let signs = Array(languageQuestions.filter { $0.category == .signs }.shuffled().prefix(count))
         return rules + signs
     }
 
@@ -51,7 +52,7 @@ enum QuestionBank {
     }
 
     /// Orders ids like "fa-181" < "fa-200" by their number. Comparing the
-    /// strings directly would put "fa-200" before "fa-181".]
+    /// strings directly would put "fa-200" before "fa-181".
     private static func idOrder(_ a: Question, _ b: Question) -> Bool {
         a.id.compare(b.id, options: .numeric) == .orderedAscending
     }
