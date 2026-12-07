@@ -36,7 +36,8 @@ struct QuestionBankTests {
     @Test func questionsForTestAreFilteredByLanguageAndTest() {
         let qs = QuestionBank.questions(language: .persian, test: 3)
         #expect(!qs.isEmpty)
-        #expect(qs.allSatisfy { $0.language == .persian && $0.test == 3 })
+        let allMatch = qs.allSatisfy { $0.language == .persian && $0.test == 3 }
+        #expect(allMatch)
     }
 
     @Test func questionsForUnknownTestAreEmpty() {
@@ -58,7 +59,8 @@ struct QuestionBankTests {
         let mock = QuestionBank.mockTest(language: language)
         #expect(mock.count == 20)
         #expect(Set(mock.map(\.id)).count == 20)
-        #expect(mock.allSatisfy { $0.language == language })
+        let sameLanguage = mock.allSatisfy { $0.language == language }
+        #expect(sameLanguage)
     }
 
     @Test func mockTestRespectsCount() {

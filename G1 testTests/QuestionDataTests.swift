@@ -78,7 +78,8 @@ struct QuestionDataTests {
     }
 
     @Test func imageNamesAreNotEmptyStrings() {
-        #expect(!all.contains { $0.imageName == "" })
+        let hasEmptyName = all.contains { $0.imageName == "" }
+        #expect(!hasEmptyName)
     }
 
     @Test func englishAndPersianAreExactMirrors() {

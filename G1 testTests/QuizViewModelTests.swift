@@ -21,11 +21,13 @@ struct QuizViewModelTests {
     }
 
     private func correctChoice(_ vm: QuizViewModel) throws -> QuizViewModel.Choice {
-        try #require(vm.currentChoices.first(where: \.isCorrect))
+        let choice = vm.currentChoices.first(where: \.isCorrect)
+        return try #require(choice)
     }
 
     private func wrongChoice(_ vm: QuizViewModel) throws -> QuizViewModel.Choice {
-        try #require(vm.currentChoices.first(where: { !$0.isCorrect }))
+        let choice = vm.currentChoices.first(where: { !$0.isCorrect })
+        return try #require(choice)
     }
 
     /// Answers every question (correctly or not) and presses Next/Finish.
@@ -77,9 +79,11 @@ struct QuizViewModelTests {
             let q = try #require(vm.currentQuestion)
             let choices = vm.currentChoices
             #expect(choices.count == 4)
-            #expect(choices.filter(\.isCorrect).count == 1)
+            let correctCount = choices.filter(\.isCorrect).count
+            #expect(correctCount == 1)
             #expect(Set(choices.map(\.text)) == Set(q.options))
-            #expect(choices.first(where: \.isCorrect)?.text == q.correctOption)
+            let correctText = choices.first(where: \.isCorrect)?.text
+            #expect(correctText == q.correctOption)
             vm.select(choices[0])
             vm.advance()
         }
@@ -95,7 +99,8 @@ struct QuizViewModelTests {
             let real = QuestionBank.questions(language: language, test: 1)
             let (vm, _) = makeVM(real, language: language)
             let q = try #require(vm.currentQuestion)
-            #expect(vm.currentChoices.first(where: \.isCorrect)?.text == q.correctOption)
+            let correctText = vm.currentChoices.first(where: \.isCorrect)?.text
+            #expect(correctText == q.correctOption)
         }
     }
 
@@ -232,7 +237,8 @@ struct QuizViewModelTests {
         vm.restart()
         for _ in 0..<vm.total {
             #expect(vm.currentChoices.count == 4)
-            #expect(vm.currentChoices.filter(\.isCorrect).count == 1)
+            let correctCount = vm.currentChoices.filter(\.isCorrect).count
+            #expect(correctCount == 1)
             vm.select(try correctChoice(vm)); vm.advance()
         }
     }
