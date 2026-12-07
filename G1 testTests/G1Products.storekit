@@ -1,5 +1,15 @@
 {
-  "identifier" : "9C4E1A70",
+  "appPolicies" : {
+    "eula" : "",
+    "policies" : [
+      {
+        "locale" : "en_US",
+        "policyText" : "",
+        "policyURL" : ""
+      }
+    ]
+  },
+  "identifier" : "6D3A6F68",
   "nonRenewingSubscriptions" : [
 
   ],
@@ -7,12 +17,12 @@
     {
       "displayPrice" : "4.99",
       "familyShareable" : false,
-      "internalID" : "6A1F0C2E",
+      "internalID" : "25559453",
       "localizations" : [
         {
-          "description" : "Removes every ad, forever.",
-          "displayName" : "Remove Ads — Lifetime",
-          "locale" : "en_CA"
+          "description" : "",
+          "displayName" : "Remove Ads - Lifetime",
+          "locale" : "en_US"
         }
       ],
       "productID" : "g1.premium.lifetime",
@@ -21,14 +31,30 @@
     }
   ],
   "settings" : {
-    "_locale" : "en_CA",
-    "_storefront" : "CAN"
+    "_askToBuyEnabled" : false,
+    "_billingGracePeriodEnabled" : false,
+    "_billingIssuesEnabled" : false,
+    "_disableDialogs" : false,
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_renewalBillingIssuesEnabled" : false,
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+
+    ],
+    "_timeRate" : 0
   },
+  "subscriptionBundleGroups" : [
+
+  ],
   "subscriptionGroups" : [
 
   ],
+  "subscriptionSuiteGroups" : [
+
+  ],
   "version" : {
-    "major" : 3,
-    "minor" : 0
+    "major" : 6,
+    "minor" : 3
   }
 }
