@@ -82,6 +82,9 @@ struct AppStringsTests {
             (en.done, fa.done),
             (en.noMistakes, fa.noMistakes),
             (en.emptyTest, fa.emptyTest),
+            (en.adLabel, fa.adLabel),
+            (en.closeAd, fa.closeAd),
+            (en.claimReward, fa.claimReward),
         ]
         for (english, persian) in pairs {
             #expect(!english.isEmpty)

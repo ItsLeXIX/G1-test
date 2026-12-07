@@ -63,6 +63,9 @@ final class QuizViewModel {
 
     var isLastQuestion: Bool { currentIndex >= questions.count - 1 }
 
+    /// Started but not finished: worth resuming.
+    var isInProgress: Bool { !isFinished && (currentIndex > 0 || isAnswered) }
+
     var progressValue: Double {
         guard !questions.isEmpty else { return 0 }
         return Double(currentIndex + 1) / Double(questions.count)

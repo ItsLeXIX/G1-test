@@ -65,6 +65,23 @@ struct AppStrings {
         }
     }
 
+    // MARK: Ads
+    var adLabel: String { isFa ? "تبلیغ" : "Ad" }
+    var closeAd: String { isFa ? "بستن تبلیغ" : "Close ad" }
+    var claimReward: String { isFa ? "دریافت جایزه" : "Claim reward" }
+
+    /// A string in one language, or in both when the screen is bilingual.
+    static func both(_ key: KeyPath<AppStrings, String>, for language: AppLanguage?) -> String {
+        if let language { return AppStrings(language: language)[keyPath: key] }
+        return AppLanguage.allCases
+            .map { AppStrings(language: $0)[keyPath: key] }
+            .joined(separator: " · ")
+    }
+
+    static func adLabel(for language: AppLanguage?) -> String {
+        both(\.adLabel, for: language)
+    }
+
     // MARK: Helpers
 
     /// Converts Western digits to Persian digits for display.

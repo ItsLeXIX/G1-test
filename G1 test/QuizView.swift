@@ -13,6 +13,8 @@ struct QuizView: View {
     @State private var vm: QuizViewModel
     private let strings: AppStrings
     @Environment(\.dismiss) private var dismiss
+    @Environment(AdCoordinator.self) private var ads
+    @State private var isAdvancing = false
 
     init(viewModel: QuizViewModel) {
         _vm = State(initialValue: viewModel)
@@ -27,6 +29,7 @@ struct QuizView: View {
                 quiz
             }
         }
+        .adBanner(language: vm.language)
         .navigationTitle(vm.title)
         .navigationBarTitleDisplayMode(.inline)
         .environment(\.layoutDirection, vm.language.isRightToLeft ? .rightToLeft : .leftToRight)
@@ -42,7 +45,8 @@ struct QuizView: View {
                 strings: strings,
                 onRetry: { vm.restart() }
             )
-            .presentationDetents([.medium])
+            // The native ad needs the taller sheet.
+            .presentationDetents(ads.showsAds ? [.large] : [.medium])
         }
     }
 
@@ -53,6 +57,28 @@ struct QuizView: View {
         guard vm.isFinished else { return }
         vm.restart()
         dismiss()
+    }
+
+    /// Next / Finish. Interstitials only run here, after the current
+    /// question has been answered and before anything new appears.
+    private func advance() {
+        guard !isAdvancing else { return }
+        let moment: InterstitialMoment
+        if vm.isLastQuestion {
+            moment = .quizFinish
+        } else if AdPolicy.isHalftimeBreak(questionIndex: vm.currentIndex, total: vm.total) {
+            moment = .halftime
+        } else {
+            vm.advance()
+            return
+        }
+
+        isAdvancing = true
+        Task {
+            await ads.showInterstitialIfDue(moment, language: vm.language)
+            vm.advance()
+            isAdvancing = false
+        }
     }
 
     // MARK: - Quiz content
@@ -96,7 +122,7 @@ struct QuizView: View {
                 }
             }
 
-            Button(action: { vm.advance() }) {
+            Button(action: advance) {
                 Text(vm.isLastQuestion ? strings.finish : strings.next)
                     .bold()
                     .frame(maxWidth: .infinity)
@@ -186,8 +212,24 @@ private struct ResultsView: View {
     var onRetry: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(AdCoordinator.self) private var ads
 
     var body: some View {
+        ScrollView {
+            VStack(spacing: AdLayout.controlGap) {
+                summary
+
+                if let ad = ads.nativeAd(language: strings.language) {
+                    // Well clear of Try Again / Done.
+                    ad.padding(.top, AdLayout.controlGap)
+                }
+            }
+            .padding()
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var summary: some View {
         VStack(spacing: 16) {
             Text(strings.results).font(.title.bold())
 
@@ -205,7 +247,6 @@ private struct ResultsView: View {
             Button(strings.done) { dismiss() }
                 .buttonStyle(.bordered)
         }
-        .padding()
     }
 }
 
@@ -218,4 +259,5 @@ private struct ResultsView: View {
             mistakes: MistakesStore()
         ))
     }
+    .environment(AdCoordinator(provider: PlaceholderAdProvider()))
 }
