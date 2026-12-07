@@ -19,8 +19,14 @@ struct G1_testApp: App {
     init() {
         let ads = AdCoordinator(provider: PlaceholderAdProvider(), defaults: .standard)
         _ads = State(initialValue: ads)
+        // As the host for unit tests, stay away from StoreKit: this store
+        // would see the tests' purchases and cache premium = true.
+        let testing = LaunchContext.isUnitTestHost()
+        let purchases: any PurchaseService = testing
+            ? FakePurchaseService()
+            : StoreKitPurchaseService()
         _entitlements = State(initialValue: EntitlementStore(
-            service: StoreKitPurchaseService(), ads: ads, defaults: .standard
+            service: purchases, ads: ads, defaults: testing ? nil : .standard
         ))
     }
 
